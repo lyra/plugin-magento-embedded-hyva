@@ -1,0 +1,363 @@
+<?php
+/**
+ * Copyright © Lyra Network.
+ * This file is part of Hyvä Compatibility module for Payzen Embedded. See COPYING.md for license details.
+ *
+ * @author    Lyra Network (https://www.lyra.com/)
+ * @copyright Lyra Network
+ * @license   https://opensource.org/licenses/osl-3.0.php Open Software License (OSL 3.0)
+ */
+
+declare(strict_types=1);
+
+?>
+<script>
+    const PAYZEN_EMBEDDED = 'payzen_embedded';
+    const PAYZEN_EMBEDDED_PLACE_ORDER_BUTTON = '.btn-primary[x-bind="buttonPlaceOrder"]';
+
+    let PAYZEN_EMBEDDED_PLACE_ORDER = true;
+    let PAYZEN_EMBEDDED_REFRESH_TOKEN = true;
+    let PAYZEN_EMBEDDED_MOBILE_CHECKOUT = false;
+
+    function payzenPost(action) {
+        const body = new URLSearchParams({ form_key: hyva.getFormKey() });
+
+        return fetch(`/payzenEmbeddedHyva/checkout/${action}`, {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Content-Type': 'application/x-www-form-urlencoded'
+            },
+            body
+        }).then(response => response.ok ? response.json() : response.text().then(text => {
+            throw new Error(`HTTP ${response.status}: ${text.substring(0, 200)}`);
+        }));
+    }
+
+    function handleDataUpdated(force = false) {
+        if (!PAYZEN_EMBEDDED_REFRESH_TOKEN) {
+            return;
+        }
+
+        if (force || hyvaCheckout?.payment?.getActive()?.getCode()) {
+            updateFormToken();
+        }
+    }
+
+    function selectByDefault() {
+        const paymentMethods = document.getElementsByName('payment-method-option');
+        if (paymentMethods.length !== 1 || paymentMethods[0].value !== PAYZEN_EMBEDDED) {
+            return;
+        }
+
+        const displayTitle = document.getElementById('payzen_embedded_display_title');
+        if (displayTitle?.value === '0') {
+            const element = document.querySelector(`#payment-method-option-${PAYZEN_EMBEDDED} label.cursor-pointer`);
+            if (element) {
+               element.classList.add('payzen-hide-element');
+               element.style.visibility = 'hidden';
+               element.style.height = '0';
+            }
+        }
+
+        if (!document.querySelector('input[name="payment-method-option"]:checked')) {
+            document.getElementById(`payment-method-${PAYZEN_EMBEDDED}`)?.click();
+        }
+    }
+
+    function registerRefreshListeners() {
+        ['checkout:address-activated', 'checkout:shipping:method-activate', 'checkout:coupon:applied', 'checkout:coupon:removed']
+            .forEach(event => document.addEventListener(event, () => handleDataUpdated(true)));
+    }
+
+    function initializeCheckout() {
+        registerRefreshListeners();
+        selectByDefault();
+        setTimeout(() => handleDataUpdated(true), 500);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initializeCheckout);
+    } else {
+        initializeCheckout();
+    }
+
+    window.addEventListener('magewire:update', () => {
+        document.querySelectorAll('[class*="field-payzen"]').forEach(el => el.remove());
+        selectByDefault();
+
+        const embeddedForm = document.getElementById('payzen_embedded_form');
+        if (!embeddedForm) {
+            return;
+        }
+
+        const isMobileCheckout = hyvaCheckout.config.getValue('navigator.checkout.name') === 'mobile';
+        const method = isMobileCheckout ? sessionStorage.getItem('payzen_embedded_payment_method') : hyvaCheckout.config.getValue('payment.method');
+
+        if (method === PAYZEN_EMBEDDED && PAYZEN_EMBEDDED_REFRESH_TOKEN && PAYZEN_EMBEDDED_PLACE_ORDER) {
+            handlePlaceOrderButton(true);
+            if (!isMobileCheckout || hyvaCheckout.navigation.getCurrent().name !== 'payment') {
+               updateFormToken();
+            }
+        }
+    });
+
+    document.addEventListener('livewire:load', function() {
+        document.querySelectorAll('[class*="field-payzen"]').forEach(el => el.remove());
+        selectByDefault();
+
+        const embeddedForm = document.getElementById('payzen_embedded_form');
+        if (!embeddedForm) {
+            return;
+        }
+
+        let method = hyvaCheckout.config.getValue('payment.method');
+        if (!method) {
+            method = sessionStorage.getItem('payzen_embedded_payment_method');
+            if (method === PAYZEN_EMBEDDED) {
+               window.dispatchEvent(new CustomEvent('checkout:payment:method-activate', { detail: { method: PAYZEN_EMBEDDED } }));
+
+               return;
+            }
+        }
+
+        if (method === PAYZEN_EMBEDDED && PAYZEN_EMBEDDED_REFRESH_TOKEN) {
+            updateFormToken();
+        }
+    });
+
+    window.addEventListener('checkout:payment:method-activate', event => {
+        const method = typeof event?.detail?.method === 'string' ? event.detail.method : '';
+
+        if (typeof KR === 'undefined' || method !== PAYZEN_EMBEDDED) {
+            handlePlaceOrderButton(false);
+            sessionStorage.removeItem('payzen_embedded_payment_method');
+            if (hyvaCheckout.config.getValue('payment.method') === PAYZEN_EMBEDDED) {
+               hyvaCheckout.payment.method = null;
+            }
+
+            if (method !== PAYZEN_EMBEDDED) {
+                return;
+            }
+        }
+
+        handlePlaceOrderButton(true);
+        hyvaCheckout.payment.activate(PAYZEN_EMBEDDED, {
+            async validate() {
+                if (typeof (KR) !== 'undefined') {
+                   sessionStorage.setItem('payzen_embedded_payment_method', PAYZEN_EMBEDDED);
+
+                   return true;
+                }
+            },
+
+            isVisibleInStep: () => true,
+            placeOrderViaJs: () => typeof KR !== 'undefined'
+        });
+
+        if (PAYZEN_EMBEDDED_REFRESH_TOKEN) {
+            updateFormToken();
+        }
+    });
+
+    async function submitPayment() {
+        PAYZEN_EMBEDDED_REFRESH_TOKEN = false;
+
+        if (!PAYZEN_EMBEDDED_PLACE_ORDER) {
+            return true;
+        }
+
+        try {
+            let cascadingStepData = hyvaCheckout.storage.getGroupData('cascading-step-data') || {};
+
+            if (!Object.values(cascadingStepData).every(v => v === true)) {
+               const activeStep = hyvaCheckout.navigation.getCurrent();
+               await hyvaCheckout.validation.validate(activeStep?.name || 'onepage');
+               cascadingStepData = hyvaCheckout.storage.getGroupData('cascading-step-data') || {};
+            }
+
+            const wireComponent = hyvaCheckout.main.getWireComponent();
+            if (!wireComponent) {
+               console.error('Wire component not available');
+
+               return false;
+            }
+
+            return wireComponent.placeOrder({ 'cascading-step-data': cascadingStepData })
+               .then(() => hyvaCheckout.config.isSetFlag('navigator.finished') || false)
+               .then(async result => {
+                   if (result) {
+                       PAYZEN_EMBEDDED_PLACE_ORDER = false;
+                       await setOrderToken().catch(e => console.error('setOrderToken error:', e));
+
+                       return true;
+                   }
+
+                   return false;
+               })
+               .catch(e => {
+                   console.error('Order placement error:', e);
+
+                   return false;
+               });
+        } catch (e) {
+            console.error('Validation error:', e);
+
+            return false;
+        }
+    }
+
+    function updateFormToken() {
+        if (typeof KR === 'undefined' || !document.getElementById('payzen_embedded_form')) {
+            return;
+        }
+
+        PAYZEN_EMBEDDED_REFRESH_TOKEN = false;
+        hyvaCheckout.loader.start();
+        window.dispatchEvent(new CustomEvent('magewire:loader:start'));
+
+        return fetch('/payzenEmbeddedHyva/checkout/paymentConfig', {
+            method: 'GET',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(response => response.ok ? response.json() : response.text().then(text => {
+            throw new Error(`HTTP ${response.status}: ${text.substring(0, 200)}`);
+         }))
+        .then(config => processPaymentConfig(config))
+        .catch(error => {
+            PAYZEN_EMBEDDED_REFRESH_TOKEN = true;
+            window.dispatchEvent(new CustomEvent('magewire:loader:done'));
+            throw error;
+        });
+    }
+
+    function processPaymentConfig(config) {
+        return new Promise((resolve, reject) => {
+            if (!config?.formToken) {
+               const errorMsg = config?.errorMessage || 'Payment configuration error';
+               const errorElement = document.getElementById('payzen_embedded_error_message');
+               const messageElement = document.getElementById('payzen_embedded_message');
+               if (errorElement) errorElement.innerHTML = errorMsg;
+               if (messageElement) messageElement.style.display = 'block';
+
+               if (KR?.removeForms) {
+                   KR.removeForms().then(() => {
+                       PAYZEN_EMBEDDED_REFRESH_TOKEN = true;
+                       window.dispatchEvent(new CustomEvent('magewire:loader:done'));
+                       resolve(false);
+                   });
+               } else {
+                   PAYZEN_EMBEDDED_REFRESH_TOKEN = true;
+                   window.dispatchEvent(new CustomEvent('magewire:loader:done'));
+                   resolve(false);
+               }
+
+               return;
+            }
+
+            const errorElement = document.getElementById('payzen_embedded_error_message');
+            const messageElement = document.getElementById('payzen_embedded_message');
+            if (errorElement) errorElement.innerHTML = '';
+            if (messageElement) messageElement.style.display = 'none';
+
+            const formConfig = { ...(config.formConfig || {}), formToken: config.formToken };
+
+            KR.setFormConfig(formConfig)
+                .then(v => {
+                   window.dispatchEvent(new CustomEvent('magewire:loader:done'));
+
+                   KR = v.KR;
+                   KR.onError(e => manageError(e));
+
+                   KR.onFormReady(() => {
+                       KR.smartForm.onClick(async ({ paymentMethod }) => {
+                           if (PAYZEN_EMBEDDED_PLACE_ORDER) {
+                               if (paymentMethod === 'CARDS') {
+                                   try {
+                                       await KR.validateForm();
+
+                                       return await submitPayment();
+                                   } catch(e) {
+                                       console.error('Form validation error:', e);
+
+                                       return e?.result?.doOnError?.();
+                                   }
+                               } else {
+                                   return await submitPayment();
+                               }
+                           }
+                       });
+                   });
+
+                   PAYZEN_EMBEDDED_REFRESH_TOKEN = true;
+                   resolve(true);
+               })
+               .catch(e => {
+                   window.dispatchEvent(new CustomEvent('magewire:loader:done'));
+                   PAYZEN_EMBEDDED_REFRESH_TOKEN = true;
+                   manageError(e);
+                   reject(e);
+               });
+        });
+    }
+
+    function handlePlaceOrderButton(hide) {
+        let element = document.querySelector(PAYZEN_EMBEDDED_PLACE_ORDER_BUTTON);
+        if (element) {
+            if (hide) {
+                element.style.display = "none";
+            } else {
+                element.style.display = "flex";
+            }
+        }
+    }
+
+    function manageError(e) {
+        PAYZEN_EMBEDDED_REFRESH_TOKEN = true;
+        if (PAYZEN_EMBEDDED_PLACE_ORDER) {
+            return false;
+        }
+
+        payzenPost('restoreCart').catch(err => console.error('Error restoring cart:', err));
+    }
+
+    async function setOrderToken() {
+        try {
+            handlePlaceOrderButton(true);
+
+            const data = await payzenPost('orderToken');
+
+            if (!data?.formToken) {
+               console.error('Unable to retrieve order form token:', data?.message || data);
+               manageError(data);
+
+               return false;
+            }
+
+            const formConfig = { formToken: data.formToken };
+
+            return new Promise((resolve, reject) => {
+                KR.setFormConfig(formConfig)
+                   .then(v => {
+                       KR = v.KR;
+                       KR.onPopinClosed(e => manageError(e));
+                       KR.onError(e => {
+                           manageError(e);
+                           resolve(false);
+                       });
+                       resolve(true);
+                   })
+                   .catch(e => {
+                       manageError(e);
+                       reject(e);
+                   });
+            });
+        } catch (e) {
+            console.error('Error calling setOrderToken:', e);
+            manageError(e);
+
+            return false;
+        }
+    }
+</script>
+<?php $hyvaCsp->registerInlineScript() ?>

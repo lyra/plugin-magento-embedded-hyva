@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Lyra Network.
+ * This file is part of Hyvä Compatibility module for Payzen Embedded. See COPYING.md for license details.
+ *
+ * @author    Lyra Network (https://www.lyra.com/)
+ * @copyright Lyra Network
+ * @license   https://opensource.org/licenses/osl-3.0.php Open Software License (OSL 3.0)
+ */
+-->
+
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd"
+>
+    <type name="Hyva\CompatModuleFallback\Model\CompatModuleRegistry">
+        <arguments>
+            <argument name="compatModules" xsi:type="array">
+                <item name="hyva-magento2-checkout-payzen" xsi:type="array">
+                    <item name="original_module" xsi:type="string">Lyranetwork_PayzenEmbedded</item>
+                    <item name="compat_module" xsi:type="string">Lyranetwork_PayzenEmbeddedHyva</item>
+                </item>
+            </argument>
+        </arguments>
+    </type>
+
+    <type name="Hyva\Checkout\Model\Magewire\Payment\PlaceOrderServiceProvider">
+        <arguments>
+            <argument name="placeOrderServiceList" xsi:type="array">
+                <item name="payzen_embedded" xsi:type="object">Lyranetwork\PayzenEmbeddedHyva\Model\Magewire\Payment\PlaceOrderService</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <preference for="Lyranetwork\PayzenEmbedded\Model\PaymentMethod"
+                type="Lyranetwork\PayzenEmbeddedHyva\Model\PaymentMethod" />
+
+    <type name="Lyranetwork\PayzenEmbedded\Model\PaymentMethod">
+        <arguments>
+            <argument name="dataHelper" xsi:type="object">Lyranetwork\PayzenEmbeddedHyva\Helper\Data</argument>
+        </arguments>
+    </type>
+</config>
