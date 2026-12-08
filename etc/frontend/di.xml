@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Lyra Network.
+ * This file is part of Hyvä Compatibility module for Lyra Embedded. See COPYING.md for license details.
+ *
+ * @author    Lyra Network (https://www.lyra.com/)
+ * @copyright Lyra Network
+ * @license   https://opensource.org/licenses/osl-3.0.php Open Software License (OSL 3.0)
+ */
+-->
+
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd"
+>
+    <type name="Hyva\CompatModuleFallback\Model\CompatModuleRegistry">
+        <arguments>
+            <argument name="compatModules" xsi:type="array">
+                <item name="hyva-magento2-checkout-lyra" xsi:type="array">
+                    <item name="original_module" xsi:type="string">Lyranetwork_LyraEmbedded</item>
+                    <item name="compat_module" xsi:type="string">Lyranetwork_LyraEmbeddedHyva</item>
+                </item>
+            </argument>
+        </arguments>
+    </type>
+
+    <type name="Hyva\Checkout\Model\Magewire\Payment\PlaceOrderServiceProvider">
+        <arguments>
+            <argument name="placeOrderServiceList" xsi:type="array">
+                <item name="lyra_embedded" xsi:type="object">Lyranetwork\LyraEmbeddedHyva\Model\Magewire\Payment\PlaceOrderService</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <preference for="Lyranetwork\LyraEmbedded\Model\PaymentMethod"
+                type="Lyranetwork\LyraEmbeddedHyva\Model\PaymentMethod" />
+
+    <type name="Lyranetwork\LyraEmbedded\Model\PaymentMethod">
+        <arguments>
+            <argument name="dataHelper" xsi:type="object">Lyranetwork\LyraEmbeddedHyva\Helper\Data</argument>
+        </arguments>
+    </type>
+</config>

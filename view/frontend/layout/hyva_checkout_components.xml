@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Lyra Network.
+ * This file is part of Hyvä Compatibility module for Lyra Embedded. See COPYING.md for license details.
+ *
+ * @author    Lyra Network (https://www.lyra.com/)
+ * @copyright Lyra Network
+ * @license   https://opensource.org/licenses/osl-3.0.php Open Software License (OSL 3.0)
+ */
+-->
+
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd"
+>
+    <body>
+        <referenceBlock name="checkout.payment.methods">
+            <block name="checkout.payment.method.lyra_embedded"
+                   as="lyra_embedded"
+                   class="Lyranetwork\LyraEmbeddedHyva\Block\Checkout\Payment\Method\PaymentMethod"
+                   template="Lyranetwork_LyraEmbeddedHyva::component/payment/method/lyra_embedded.phtml"
+            >
+                <arguments>
+                    <argument name="magewire" xsi:type="object">
+                        \Lyranetwork\LyraEmbeddedHyva\Magewire\Payment\Method\PaymentMethod
+                    </argument>
+                </arguments>
+            </block>
+
+            <block name="checkout.payment.method.lyra_embedded.script"
+                   as="lyra_embedded_script"
+                   template="Lyranetwork_LyraEmbeddedHyva::component/payment/method/lyra_embedded_script.phtml"
+                   after="checkout.payment.method.lyra_embedded"
+            />
+        </referenceBlock>
+    </body>
+</page>
