@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Lyra Network.
+ * This file is part of Hyvä Compatibility module for Payzen Embedded. See COPYING.md for license details.
+ *
+ * @author    Lyra Network (https://www.lyra.com/)
+ * @copyright Lyra Network
+ * @license   https://opensource.org/licenses/osl-3.0.php Open Software License (OSL 3.0)
+ */
+-->
+
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd"
+>
+    <body>
+        <referenceBlock name="checkout.payment.methods">
+            <block name="checkout.payment.method.payzen_embedded"
+                   as="payzen_embedded"
+                   class="Lyranetwork\PayzenEmbeddedHyva\Block\Checkout\Payment\Method\PaymentMethod"
+                   template="Lyranetwork_PayzenEmbeddedHyva::component/payment/method/payzen_embedded.phtml"
+            >
+                <arguments>
+                    <argument name="magewire" xsi:type="object">
+                        \Lyranetwork\PayzenEmbeddedHyva\Magewire\Payment\Method\PaymentMethod
+                    </argument>
+                </arguments>
+            </block>
+
+            <block name="checkout.payment.method.payzen_embedded.script"
+                   as="payzen_embedded_script"
+                   template="Lyranetwork_PayzenEmbeddedHyva::component/payment/method/payzen_embedded_script.phtml"
+                   after="checkout.payment.method.payzen_embedded"
+            />
+        </referenceBlock>
+    </body>
+</page>
