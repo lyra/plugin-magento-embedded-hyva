@@ -1,0 +1,61 @@
+<?php
+/**
+ * Copyright © Lyra Network.
+ * This file is part of Hyvä Compatibility module for Lyra Embedded. See COPYING.md for license details.
+ *
+ * @author    Lyra Network (https://www.lyra.com/)
+ * @copyright Lyra Network
+ * @license   https://opensource.org/licenses/osl-3.0.php Open Software License (OSL 3.0)
+ */
+
+declare(strict_types=1);
+
+namespace Lyranetwork\LyraEmbeddedHyva\Controller\Checkout;
+
+use Lyranetwork\LyraEmbeddedHyva\Model\OrderPaymentService;
+use Magento\Framework\App\Action\Action;
+use Magento\Framework\App\Action\Context;
+use Magento\Framework\App\Action\HttpPostActionInterface;
+use Magento\Framework\Controller\ResultFactory;
+use Magento\Framework\Data\Form\FormKey\Validator as FormKeyValidator;
+
+class OrderToken extends Action implements HttpPostActionInterface
+{
+    private OrderPaymentService $orderPaymentService;
+    private FormKeyValidator $formKeyValidator;
+
+    public function __construct(
+        Context $context,
+        OrderPaymentService $orderPaymentService,
+        FormKeyValidator $formKeyValidator
+    ) {
+        parent::__construct($context);
+        $this->orderPaymentService = $orderPaymentService;
+        $this->formKeyValidator = $formKeyValidator;
+    }
+
+    /**
+     * Return the payment form token for the last placed order.
+     *
+     * @return \Magento\Framework\Controller\Result\Json
+     */
+    public function execute()
+    {
+        $result = $this->resultFactory->create(ResultFactory::TYPE_JSON);
+
+        if (! $this->formKeyValidator->validate($this->getRequest())) {
+            return $result->setHttpResponseCode(403)->setData(['error' => true, 'message' => 'Invalid form key.']);
+        }
+
+        try {
+            $token = $this->orderPaymentService->getOrderToken();
+
+            return $result->setData($token ? ['formToken' => $token] : ['error' => true]);
+        } catch (\Exception $e) {
+            return $result->setData([
+                'error' => true,
+                'message' => $e->getMessage()
+            ]);
+        }
+    }
+}
